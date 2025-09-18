@@ -1,0 +1,84 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// users
+model User {
+  id        Int      @id @default(autoincrement())
+  nickname  String   @db.Char(50)
+  email     String   @unique // email 必須是唯一的
+  password  String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // 關聯
+  topics Topic[] // 一個使用者可以創建多個投票主題
+  votes  Vote[] // 一個使用者可以有多筆投票紀錄
+
+  @@map("users")
+}
+
+// topics
+model Topic {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?  @db.Text
+  creatorId   Int      @map("creator_id")
+  startAt     DateTime @map("start_at")
+  endAt       DateTime @map("end_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // 關聯
+  creator User     @relation(fields: [creatorId], references: [id])
+  options Option[]
+  Vote    Vote[]
+
+  @@map("topics")
+}
+
+// options
+model Option {
+  id         Int      @id @default(autoincrement())
+  topicId    Int      @map("topic_id")
+  optionText String   @map("option_text")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  // 關聯
+  topic Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  votes Vote[]
+
+  @@map("options")
+}
+
+// votes
+model Vote {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  topicId   Int      @map("topic_id") // 為了實現單投，新增此欄位
+  optionId  Int      @map("option_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // 關聯
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic  Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  option Option @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  // 確保單投：一個使用者對一個主題只能有一筆投票紀錄
+  @@unique([userId, topicId])
+  @@map("votes")
+}
